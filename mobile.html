@@ -99,7 +99,7 @@ body{overflow-x:clip!important;padding-bottom:calc(96px + env(safe-area-inset-bo
 .spincy-lightbox-close{min-height:40px!important;padding:8px 18px!important;font-size:0.9rem!important;font-weight:600!important;margin-left:auto!important;flex:none!important;background:rgba(255,255,255,0.14)!important;border-color:rgba(240,207,135,0.45)!important;color:#fff5dc!important;touch-action:manipulation!important}
 /* Mobile Fix: Keep map & wiki links reliably tappable above label/checkbox hit areas */
 a.quest-wiki-link,a.exp-map-link,a.exp-yt-link{position:relative!important;z-index:8!important;pointer-events:auto!important;touch-action:manipulation!important;cursor:pointer!important}
-a.exp-map-link{min-height:30px!important;padding:4px 10px!important;font-size:0.78rem!important;display:inline-flex!important;align-items:center!important}</style>
+a.exp-map-link{min-height:30px!important;padding:4px 10px!important;font-size:0.78rem!important;display:inline-flex!important;align-items:center!important}.cs-badge{display:inline-flex;align-items:center;margin-left:7px;padding:1px 7px;border-radius:999px;font-size:0.68rem;font-weight:700;letter-spacing:0.02em;text-transform:uppercase;color:#f5dba0;background:rgba(211,188,142,0.16);border:1px solid rgba(211,188,142,0.45);vertical-align:middle;white-space:nowrap}</style>
 </head><body>
 <div class="wrap">
   <div class="app-shell">
@@ -454,13 +454,21 @@ a.exp-map-link{min-height:30px!important;padding:4px 10px!important;font-size:0.
       var seen = {};
       return {
         id: gid, name: g.g, color: "",
-        items: g.i.map(function (r) {
-          var base = hash36(gid + "|" + r[0]);
-          seen[base] = (seen[base] || 0) + 1;
-          var id = "r" + base + (seen[base] > 1 ? "-" + seen[base] : "");
+        items: (g.items || g.i || []).map(function (r) {
+          var isObj = r && !Array.isArray(r) && typeof r === "object";
+          var name = isObj ? (r.n || "") : r[0];
+          var desc = isObj ? (r.d || "") : (r[1] || "");
+          var meta = isObj ? (r.m || "") : (r[2] || "");
+          var id = isObj && r.id ? String(r.id) : "";
+          if (!id) {
+            var base = hash36(gid + "|" + name);
+            seen[base] = (seen[base] || 0) + 1;
+            id = "r" + base + (seen[base] > 1 ? "-" + seen[base] : "");
+          }
           while (used[id]) id += "x";
           used[id] = 1;
-          return { id: id, g: g.g, n: r[0], d: r[1] || "", m: r[2] || "", r: 0, e: "", custom: false };
+          var cs = isObj ? !!(g.cs || r.comingSoon || r.status === "coming_soon") : !!(g.cs || r[3] === true || r[3] === "comingSoon" || (r[3] && r[3].comingSoon));
+          return { id: id, g: g.g, n: name, d: desc, m: meta, r: 0, e: "", custom: false, comingSoon: cs, releaseDate: isObj && r.releaseDate ? String(r.releaseDate) : "" };
         })
       };
     });
@@ -554,9 +562,16 @@ a.exp-map-link{min-height:30px!important;padding:4px 10px!important;font-size:0.
     return world;
   }
   function tabReady(tab) { var t = tabMeta(tab); return !t || !t.remote || remote.state === "ready"; }
-  // Reads the embedded JSON data block (#teyvat-embedded-data) and populates all checklist tabs
+  // Loads external ./data/content.json on HTTP(S) (for automated daily updates), with embedded fallback for offline/Canvas
   function loadRemote() {
-    Promise.resolve().then(function () {
+    var useExternal = typeof location !== "undefined" && /^https?:$/i.test(location.protocol || "");
+    var fetchExternal = useExternal
+      ? fetch("./data/content.json", { cache: "no-cache" }).then(function (res) {
+          if (!res.ok) throw new Error("external data unavailable");
+          return res.json();
+        })
+      : Promise.reject(new Error("non-http"));
+    fetchExternal.catch(function () {
       var embedded = document.getElementById("teyvat-embedded-data");
       if (!embedded) throw new Error("embedded data missing");
       return JSON.parse(embedded.textContent);
@@ -568,15 +583,23 @@ a.exp-map-link{min-height:30px!important;padding:4px 10px!important;font-size:0.
       DATA.music = remoteGroups("music", j.music || []);
       DATA.furnishings = remoteGroups("furnishings", j.furnishings || []);
       DATA.viewpoints = (j.viewpoints || []).map(function (g) {
-        var gid = "viewpoints|" + slug(g.g);
+        var gid = g.id || ("viewpoints|" + slug(g.g));
         var seen = {};
         return {
           id: gid, name: g.g, color: "", _region: g.r || "", _area: g.a || "",
-          items: (g.i || []).map(function (r) {
-            var base = hash36(gid + "|" + r[0]);
-            seen[base] = (seen[base] || 0) + 1;
-            var id = "vp" + base + (seen[base] > 1 ? "-" + seen[base] : "");
-            return { id: id, g: g.g, _region: g.r || "", _area: g.a || "", n: r[0], d: r[1] || "", m: r[2] || "", r: 0, e: "", custom: false };
+          items: (g.items || g.i || []).map(function (r) {
+            var isObj = r && !Array.isArray(r) && typeof r === "object";
+            var name = isObj ? (r.n || "") : r[0];
+            var desc = isObj ? (r.d || "") : (r[1] || "");
+            var meta = isObj ? (r.m || "") : (r[2] || "");
+            var id = isObj && r.id ? String(r.id) : "";
+            if (!id) {
+              var base = hash36(gid + "|" + name);
+              seen[base] = (seen[base] || 0) + 1;
+              id = "vp" + base + (seen[base] > 1 ? "-" + seen[base] : "");
+            }
+            var cs = isObj ? !!(g.cs || r.comingSoon || r.status === "coming_soon") : !!(g.cs || r[3] === true || r[3] === "comingSoon" || (r[3] && r[3].comingSoon));
+            return { id: id, g: g.g, _region: g.r || "", _area: g.a || "", n: name, d: desc, m: meta, r: 0, e: "", custom: false, comingSoon: cs, releaseDate: isObj && r.releaseDate ? String(r.releaseDate) : "" };
           })
         };
       });
@@ -587,7 +610,7 @@ a.exp-map-link{min-height:30px!important;padding:4px 10px!important;font-size:0.
   }
 
   /* ---------- State ---------- */
-  var S = { checked: {}, custom: {}, cons: {}, ref: {}, expLv: {}, akasha: "", questImgs: {}, showCharBuild: false, charLv: {}, charTal: {}, showcase: [], showWpLv: false, wpLv: {}, furnBuilt: {}, showFurnBuilt: false, hideEventQuests: false, hideEventRecipes: false, hideEventMusic: false, hideCompletedAch: false, hideCompletedByTab: {}, hideBpFurn: false, hideEventFurn: false };
+  var S = { schemaVersion: 2, checked: {}, custom: {}, cons: {}, ref: {}, expLv: {}, akasha: "", questImgs: {}, showCharBuild: false, charLv: {}, charTal: {}, showcase: [], showWpLv: false, wpLv: {}, furnBuilt: {}, showFurnBuilt: false, hideEventQuests: false, hideEventRecipes: false, hideEventMusic: false, hideCompletedAch: false, hideCompletedByTab: {}, hideBpFurn: false, hideEventFurn: false };
   function cleanCons(o, max) {
     max = max || 6;
     var out = {};
@@ -633,11 +656,21 @@ a.exp-map-link{min-height:30px!important;padding:4px 10px!important;font-size:0.
   var view = { tab: "overview", open: {}, q: "", status: "all", rar: "0", charGroup: "element", wpSrc: "all" };
 
   // Loads saved progress & preferences from localStorage (silently skips if storage is blocked)
+  // Safe save-migration hook: adds new default fields on upgrade without ever deleting user checkmarks/levels
+  function migrateState(p) {
+    if (!p || typeof p !== "object") return {};
+    var out = Object.assign({}, p);
+    if (!out.schemaVersion || out.schemaVersion < 2) out.schemaVersion = 2;
+    if (!out.checked || typeof out.checked !== "object") out.checked = {};
+    if (!out.custom || typeof out.custom !== "object") out.custom = {};
+    if (!out.hideCompletedByTab || typeof out.hideCompletedByTab !== "object") out.hideCompletedByTab = {};
+    return out;
+  }
   function loadLocal() {
     try {
       var raw = localStorage.getItem(LS);
       if (raw) {
-        var p = JSON.parse(raw);
+        var p = migrateState(JSON.parse(raw));
         if (p && typeof p === "object") {
           S.checked = (p.checked && typeof p.checked === "object") ? p.checked : {}; S.custom = (p.custom && typeof p.custom === "object") ? p.custom : {}; S.cons = cleanCons(p.cons); S.ref = cleanCons(p.ref, 5); S.expLv = cleanCons(p.expLv, 50); S.wpLv = cleanCons(p.wpLv, 90); S.showWpLv = !!p.showWpLv; S.furnBuilt = (p.furnBuilt && typeof p.furnBuilt === "object") ? p.furnBuilt : {}; S.showFurnBuilt = !!p.showFurnBuilt; S.akasha = cleanAkasha(p.akasha); S.questImgs = cleanQuestImgs(p.questImgs); S.showCharBuild = !!p.showCharBuild; S.showcase = cleanShowcase(p.showcase); S.hideEventQuests = !!p.hideEventQuests; S.hideEventRecipes = !!p.hideEventRecipes; S.hideEventMusic = !!p.hideEventMusic; S.hideCompletedAch = !!p.hideCompletedAch; S.hideCompletedByTab = (p.hideCompletedByTab && typeof p.hideCompletedByTab === "object") ? p.hideCompletedByTab : {}; S.hideBpFurn = !!p.hideBpFurn; S.hideEventFurn = !!p.hideEventFurn; S.charLv = cleanCons(p.charLv, 100); S.charTal = cleanCharTal(p.charTal);
           var fpOld = "weapons|swords|flowing-purity", fpNew = "weapons|catalysts|flowing-purity";
@@ -685,6 +718,7 @@ a.exp-map-link{min-height:30px!important;padding:4px 10px!important;font-size:0.
       if (tab === "recipes" && S.hideEventRecipes && g.name === "Event Exclusive") return;
       if (tab === "music" && S.hideEventMusic && g.name === "Limited Time") return;
       g.items.forEach(function (it) {
+        if (it.comingSoon) return;
         if (tab === "furnishings" && isFurnDisabled(it)) return;
         if (tab === "music" && S.hideEventMusic && /\(Limited\)|Anniversary Reward/i.test(String(it.d || ""))) return;
         total++; if (isOn(tab, it.id)) done++;
@@ -4193,6 +4227,10 @@ a.exp-map-link{min-height:30px!important;padding:4px 10px!important;font-size:0.
     var cnt = EXP_ITEM_COUNTS[key];
     return cnt ? h("span", { class: "exp-item-cnt", text: " (" + cnt.toLocaleString() + ")" }) : null;
   }
+  // Renders a "Coming soon" pill when an item is flagged comingSoon in the data
+  function comingSoonBadge(it) {
+    return (it && it.comingSoon) ? h("span", { class: "cs-badge", text: "Coming soon", title: it.releaseDate ? "Releases " + it.releaseDate : "Not yet released — excluded from totals" }) : null;
+  }
   function rowEl(tab, it, isWorldQuest) {
     if (tab === "characters" || tab === "weapons") return cellEl(tab, it);
     if (tab === "furnishings" && !it.custom) return furnRowEl(it);
@@ -4336,6 +4374,7 @@ a.exp-map-link{min-height:30px!important;padding:4px 10px!important;font-size:0.
                 title: "Open " + it.n + " on the Genshin Impact Wiki",
                 onclick: function (e) { e.stopPropagation(); } })
             : h("span", { class: "n", text: it.n }, (tab === "exploration" && !it.custom) ? expItemCountBadge(it) : null),
+        comingSoonBadge(it),
         pv && it.m ? h("span", { class: "sub", text: it.m }) : null,
         it.d ? ((tab === "recipes" || tab === "books" || tab === "music") ? renderRecipeSubEl(it.d) : h("span", { class: "d", text: it.d })) : null
       ),
