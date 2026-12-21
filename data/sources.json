@@ -1,0 +1,123 @@
+{
+  "schemaVersion": 2,
+  "patch": "7.3",
+  "lastVerified": "2026-12-22",
+  "policy": {
+    "preferPrimaryApis": true,
+    "requireDiffBeforeCommit": true,
+    "neverAutoDeleteExistingIds": true,
+    "neverOverwriteStandaloneCountsWithGuesses": true,
+    "prepopulateAsComingSoonUntilRelease": true
+  },
+  "primaryApis": {
+    "fandomWiki": {
+      "name": "Genshin Impact Wiki (MediaWiki API)",
+      "baseUrl": "https://genshin-impact.fandom.com/api.php",
+      "licenseNote": "CC-BY-SA; verify article text directly"
+    },
+    "projectAmber": {
+      "name": "Project Amber API",
+      "baseUrl": "https://api.ambr.top/v2/en/",
+      "endpoints": {
+        "avatar": "avatar",
+        "weapon": "weapon",
+        "food": "food",
+        "book": "book",
+        "furniture": "furniture"
+      }
+    },
+    "yatta": {
+      "name": "Project Yatta API",
+      "baseUrl": "https://gi.yatta.moe/api/v2/en/",
+      "endpoints": {
+        "avatar": "avatar",
+        "weapon": "weapon",
+        "achievement": "achievement",
+        "furniture": "furniture"
+      }
+    }
+  },
+  "secondaryCrossChecks": [
+    {
+      "name": "KeqingMains",
+      "url": "https://keqingmains.com/"
+    },
+    {
+      "name": "Game8 Genshin Guides",
+      "url": "https://game8.co/games/Genshin-Impact"
+    },
+    {
+      "name": "Genshin Impact Checklist v7.2 (u/Starriilite)",
+      "url": "https://www.reddit.com/r/Genshin_Impact/"
+    }
+  ],
+  "categories": {
+    "characters": {
+      "primary": [
+        "projectAmber.avatar",
+        "yatta.avatar"
+      ],
+      "verify": "fandomWiki"
+    },
+    "weapons": {
+      "primary": [
+        "projectAmber.weapon",
+        "yatta.weapon"
+      ],
+      "verify": "fandomWiki"
+    },
+    "achievements": {
+      "primary": [
+        "yatta.achievement",
+        "fandomWiki"
+      ],
+      "verify": "fandomWiki"
+    },
+    "quests": {
+      "primary": [
+        "fandomWiki"
+      ],
+      "verify": "secondaryCrossChecks"
+    },
+    "recipes": {
+      "primary": [
+        "projectAmber.food",
+        "fandomWiki"
+      ],
+      "verify": "fandomWiki"
+    },
+    "books": {
+      "primary": [
+        "projectAmber.book",
+        "fandomWiki"
+      ],
+      "verify": "fandomWiki"
+    },
+    "music": {
+      "primary": [
+        "fandomWiki"
+      ],
+      "verify": "secondaryCrossChecks"
+    },
+    "furnishings": {
+      "primary": [
+        "projectAmber.furniture",
+        "yatta.furniture"
+      ],
+      "verify": "fandomWiki"
+    },
+    "viewpoints": {
+      "primary": [
+        "fandomWiki"
+      ],
+      "verify": "secondaryCrossChecks"
+    },
+    "exploration": {
+      "primary": [
+        "fandomWiki"
+      ],
+      "verify": "secondaryCrossChecks",
+      "note": "Preserve verified standalone sub-region waypoint, domain, and unique offering counts."
+    }
+  }
+}
