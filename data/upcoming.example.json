@@ -1,0 +1,17 @@
+{
+  "_note": "Template showing how to pre-populate upcoming patch items inside data/content.json without affecting current 100% completion.",
+  "exampleItem": {
+    "id": "r_example_74_item",
+    "n": "Example Future Entry (Patch 7.4)",
+    "d": "Added ahead of release — excluded from totals until flipped to live.",
+    "m": "",
+    "status": "coming_soon",
+    "comingSoon": true,
+    "releaseDate": "2027-01-20"
+  },
+  "onReleaseDay": {
+    "status": "live",
+    "comingSoon": false,
+    "rule": "Keep the exact same id so any saved state stays intact."
+  }
+}
