@@ -1,130 +1,69 @@
 {
   "schemaVersion": 2,
-  "updatedAt": "2026-12-22",
-  "priorityOrder": [
-    "api_primary",
-    "mediawiki_secondary",
-    "guide_crosscheck"
-  ],
-  "providers": {
-    "amber": {
-      "tier": "api_primary",
-      "name": "Project Amber API",
-      "baseUrl": "https://api.ambr.top/v2/en/",
-      "endpoints": {
-        "version": "https://api.ambr.top/v2/en/avatar",
-        "characters": "https://api.ambr.top/v2/en/avatar",
-        "weapons": "https://api.ambr.top/v2/en/weapon",
-        "furnishings": "https://api.ambr.top/v2/en/furniture",
-        "recipes": "https://api.ambr.top/v2/en/food",
-        "books": "https://api.ambr.top/v2/en/book",
-        "achievements": "https://api.ambr.top/v2/en/achievement"
-      },
-      "timeoutMs": 15000
-    },
-    "yatta": {
-      "tier": "api_primary",
-      "name": "Yatta (Gi.Yatta.Moe) API",
-      "baseUrl": "https://gi.yatta.moe/api/v2/en/",
-      "endpoints": {
-        "characters": "https://gi.yatta.moe/api/v2/en/avatar",
-        "weapons": "https://gi.yatta.moe/api/v2/en/weapon",
-        "furnishings": "https://gi.yatta.moe/api/v2/en/furniture",
-        "recipes": "https://gi.yatta.moe/api/v2/en/food",
-        "books": "https://gi.yatta.moe/api/v2/en/book",
-        "achievements": "https://gi.yatta.moe/api/v2/en/achievement"
-      },
-      "timeoutMs": 15000
-    },
-    "wiki": {
-      "tier": "mediawiki_secondary",
+  "patch": "7.3",
+  "lastUpdated": "2026-12-22",
+  "policy": {
+    "neverRegenerateIds": true,
+    "maxAutoDeletions": 0,
+    "prepopulateStatus": "coming_soon",
+    "autoFlipOnReleaseDate": true,
+    "requirePrForContentChanges": true
+  },
+  "primary": {
+    "genshinWiki": {
       "name": "Genshin Impact Wiki (MediaWiki API)",
       "baseUrl": "https://genshin-impact.fandom.com/api.php",
-      "endpoints": {
-        "versionHistory": "https://genshin-impact.fandom.com/api.php?action=parse&page=Version&prop=wikitext&format=json",
-        "radiantSpincrystals": "https://genshin-impact.fandom.com/api.php?action=parse&page=Radiant_Spincrystal&prop=wikitext&format=json",
-        "viewpoints": "https://genshin-impact.fandom.com/api.php?action=parse&page=Viewpoint&prop=wikitext&format=json",
-        "worldQuests": "https://genshin-impact.fandom.com/api.php?action=parse&page=World_Quest&prop=wikitext&format=json"
-      },
-      "userAgent": "CollectAllGenshin-UpdateBot/1.0 (+https://github.com/)",
-      "timeoutMs": 20000
-    },
-    "guides": {
-      "tier": "guide_crosscheck",
-      "sites": [
-        {
-          "name": "KeqingMains",
-          "url": "https://keqingmains.com/"
-        },
-        {
-          "name": "Game8 Genshin Impact",
-          "url": "https://game8.co/games/Genshin-Impact"
-        }
+      "covers": [
+        "achievements",
+        "quests",
+        "recipes",
+        "books",
+        "music",
+        "furnishings",
+        "viewpoints",
+        "patchNotes"
       ],
-      "notes": "Used only for manual cross-checking when primary APIs disagree or lag behind live releases."
+      "endpoints": {
+        "versions": "?action=query&list=categorymembers&cmtitle=Category:Versions&cmlimit=10&format=json",
+        "achievements": "?action=query&list=categorymembers&cmtitle=Category:Achievements&cmlimit=500&format=json",
+        "recipes": "?action=query&list=categorymembers&cmtitle=Category:Recipes&cmlimit=500&format=json",
+        "spincrystals": "?action=query&titles=Radiant_Spincrystal&prop=revisions&rvprop=content&format=json"
+      }
+    },
+    "yatta": {
+      "name": "Project Amber / Yatta API",
+      "baseUrl": "https://gi.yatta.moe/api/v2/en/",
+      "fallbackUrl": "https://api.ambr.top/v2/en/",
+      "covers": [
+        "characters",
+        "weapons",
+        "furnishings",
+        "recipes",
+        "icons"
+      ],
+      "endpoints": {
+        "avatar": "avatar",
+        "weapon": "weapon",
+        "furniture": "furniture",
+        "material": "material"
+      }
     }
   },
-  "categoryMap": {
-    "achievements": {
-      "primary": "amber",
-      "fallback": "yatta",
-      "mode": "append_only",
-      "neverAutoDelete": true
+  "secondary": [
+    {
+      "name": "KeqingMains",
+      "url": "https://keqingmains.com/",
+      "role": "Cross-check mechanics & builds"
     },
-    "quests": {
-      "primary": "wiki",
-      "fallback": "guides",
-      "mode": "append_only",
-      "neverAutoDelete": true
+    {
+      "name": "Game8 Genshin Impact",
+      "url": "https://game8.co/games/Genshin-Impact",
+      "role": "Cross-check patch checklists & locations"
     },
-    "recipes": {
-      "primary": "amber",
-      "fallback": "yatta",
-      "mode": "append_only",
-      "neverAutoDelete": true
-    },
-    "books": {
-      "primary": "amber",
-      "fallback": "yatta",
-      "mode": "append_only",
-      "neverAutoDelete": true
-    },
-    "music": {
-      "primary": "wiki",
-      "fallback": "guides",
-      "mode": "append_only",
-      "neverAutoDelete": true
-    },
-    "furnishings": {
-      "primary": "amber",
-      "fallback": "yatta",
-      "mode": "append_only",
-      "neverAutoDelete": true
-    },
-    "viewpoints": {
-      "primary": "wiki",
-      "fallback": "guides",
-      "mode": "append_only",
-      "neverAutoDelete": true
-    },
-    "characters": {
-      "primary": "amber",
-      "fallback": "yatta",
-      "mode": "append_only",
-      "neverAutoDelete": true
-    },
-    "weapons": {
-      "primary": "amber",
-      "fallback": "yatta",
-      "mode": "append_only",
-      "neverAutoDelete": true
+    {
+      "name": "Checklist v7.2 by u/Starriilite",
+      "url": "",
+      "role": "Original baseline checklist credit"
     }
-  },
-  "safetyRules": [
-    "Never rename or regenerate existing item IDs.",
-    "Never delete existing items automatically — flag removals for human PR review.",
-    "New items from an upcoming patch must be added with status: \"coming_soon\" and comingSoon: true.",
-    "On release day, flip status from \"coming_soon\" to \"live\" and comingSoon to false while keeping the exact same id.",
-    "Always open a Pull Request for updates; never push unreviewed changes straight to main."
   ]
 }
