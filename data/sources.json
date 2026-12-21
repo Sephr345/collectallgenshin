@@ -1,69 +1,93 @@
 {
   "schemaVersion": 2,
   "patch": "7.3",
+  "patchName": "The World She Loves",
   "lastUpdated": "2026-12-22",
   "policy": {
-    "neverRegenerateIds": true,
-    "maxAutoDeletions": 0,
-    "prepopulateStatus": "coming_soon",
-    "autoFlipOnReleaseDate": true,
-    "requirePrForContentChanges": true
+    "preserveStorageKey": "teyvat-ledger-v1",
+    "neverDeleteExistingIds": true,
+    "neverRegenerateIdsFromDisplayName": true,
+    "pullRequestOnly": true,
+    "unreleasedDefaultStatus": "coming_soon",
+    "autoFlipByReleaseDate": true,
+    "minRequestDelayMs": 600,
+    "userAgent": "CollectAllGenshin-Updater/1.0 (+https://github.com/pages)"
   },
-  "primary": {
-    "genshinWiki": {
-      "name": "Genshin Impact Wiki (MediaWiki API)",
-      "baseUrl": "https://genshin-impact.fandom.com/api.php",
-      "covers": [
-        "achievements",
-        "quests",
-        "recipes",
-        "books",
-        "music",
-        "furnishings",
-        "viewpoints",
-        "patchNotes"
+  "categories": {
+    "achievements": {
+      "primary": "https://gi.yatta.moe/api/v2/en/achievement",
+      "secondary": [
+        "https://genshin-impact.fandom.com/api.php?action=query&prop=revisions&rvprop=content&format=json"
       ],
-      "endpoints": {
-        "versions": "?action=query&list=categorymembers&cmtitle=Category:Versions&cmlimit=10&format=json",
-        "achievements": "?action=query&list=categorymembers&cmtitle=Category:Achievements&cmlimit=500&format=json",
-        "recipes": "?action=query&list=categorymembers&cmtitle=Category:Recipes&cmlimit=500&format=json",
-        "spincrystals": "?action=query&titles=Radiant_Spincrystal&prop=revisions&rvprop=content&format=json"
-      }
+      "notes": "Preserve existing category names and hashed IDs. Verify Primogem counts match category totals."
     },
-    "yatta": {
-      "name": "Project Amber / Yatta API",
-      "baseUrl": "https://gi.yatta.moe/api/v2/en/",
-      "fallbackUrl": "https://api.ambr.top/v2/en/",
-      "covers": [
-        "characters",
-        "weapons",
-        "furnishings",
-        "recipes",
-        "icons"
+    "quests": {
+      "primary": "https://gi.yatta.moe/api/v2/en/quest",
+      "secondary": [
+        "https://genshin-impact.fandom.com/wiki/Category:Quests"
       ],
-      "endpoints": {
-        "avatar": "avatar",
-        "weapon": "weapon",
-        "furniture": "furniture",
-        "material": "material"
-      }
-    }
-  },
-  "secondary": [
-    {
-      "name": "KeqingMains",
-      "url": "https://keqingmains.com/",
-      "role": "Cross-check mechanics & builds"
+      "notes": "Keep Archon / World / Event Areas hierarchy intact. Limited-time quests stay under Event Areas."
     },
-    {
-      "name": "Game8 Genshin Impact",
-      "url": "https://game8.co/games/Genshin-Impact",
-      "role": "Cross-check patch checklists & locations"
+    "recipes": {
+      "primary": "https://gi.yatta.moe/api/v2/en/food",
+      "secondary": [
+        "https://api.ambr.top/v2/en/food",
+        "https://genshin-impact.fandom.com/wiki/Recipe"
+      ],
+      "notes": "Event-only dishes stay in Event Exclusive so the toggle switch continues to exclude them."
     },
-    {
-      "name": "Checklist v7.2 by u/Starriilite",
-      "url": "",
-      "role": "Original baseline checklist credit"
+    "books": {
+      "primary": "https://gi.yatta.moe/api/v2/en/book",
+      "secondary": [
+        "https://api.ambr.top/v2/en/book",
+        "https://genshin-impact.fandom.com/wiki/Book"
+      ],
+      "notes": "Group by book series name; append new volumes with unique explicit IDs."
+    },
+    "music": {
+      "primary": "https://genshin-impact.fandom.com/wiki/Radiant_Spincrystal",
+      "secondary": [
+        "https://api.ambr.top/v2/en/furniture"
+      ],
+      "notes": "Keep Sold by Chubby in its own group and all Anniversary/Limited mail rewards under Limited Time."
+    },
+    "furnishings": {
+      "primary": "https://gi.yatta.moe/api/v2/en/furniture",
+      "secondary": [
+        "https://api.ambr.top/v2/en/furniture",
+        "https://genshin-impact.fandom.com/wiki/Furnishing"
+      ],
+      "notes": "Tag Battle Pass and Event Exclusive sources cleanly so existing switches remain accurate."
+    },
+    "viewpoints": {
+      "primary": "https://genshin-impact.fandom.com/wiki/Viewpoint",
+      "secondary": [
+        "https://api.ambr.top/v2/en/geography"
+      ],
+      "notes": "Sub-areas must include parent region code (r) so the right-side region color fade works."
+    },
+    "characters": {
+      "primary": "https://gi.yatta.moe/api/v2/en/avatar",
+      "secondary": [
+        "https://api.ambr.top/v2/en/avatar",
+        "https://keqingmains.com/"
+      ],
+      "notes": "New unreleased characters can be pre-populated with comingSoon: true and releaseDate (YYYY-MM-DD)."
+    },
+    "weapons": {
+      "primary": "https://gi.yatta.moe/api/v2/en/weapon",
+      "secondary": [
+        "https://api.ambr.top/v2/en/weapon",
+        "https://game8.co/games/Genshin-Impact"
+      ],
+      "notes": "Preserve weapon type grouping and rarity values."
+    },
+    "exploration": {
+      "primary": "https://genshin-impact.fandom.com/wiki/Exploration",
+      "secondary": [
+        "https://api.ambr.top/v2/en/"
+      ],
+      "notes": "Standard Sigil turn-ins do NOT get material checkboxes. Only unique offering systems (Crimson Agate, Lumenspar, Spirit Carp, Plume, Memory Factor, Shadow Wingdrop) get checkboxes."
     }
-  ]
+  }
 }

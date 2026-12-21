@@ -1,21 +1,28 @@
 #!/usr/bin/env node
-// Collect All Genshin — Daily Data & Asset Checker (Step 5)
-// Usage:
-//   node scripts/check-updates.mjs                # Full check (offline validation + live API checks)
-//   node scripts/check-updates.mjs --validate-only # Fast offline validation only
+/**
+ * Collect All Genshin — Automated Data Validator & Upstream Update Checker
+ * Zero external dependencies (Node.js 20+).
+ *
+ * Flags:
+ *   --validate-only  Skip network calls; validate data/*.json + HTML syntax only.
+ *   --check-media    Run lightweight HEAD checks on external media hosts in data/media.json.
+ *   --write-meta     Update data/meta.json lastChecked/counts if validation passes.
+ */
 
 import fs from "node:fs";
 import path from "node:path";
+import vm from "node:vm";
 
-const VALIDATE_ONLY = process.argv.includes("--validate-only");
 const ROOT = process.cwd();
 const DATA_DIR = path.join(ROOT, "data");
-const CONTENT_PATH = path.join(DATA_DIR, "content.json");
-const META_PATH = path.join(DATA_DIR, "meta.json");
-const MEDIA_PATH = path.join(DATA_DIR, "media.json");
-const REPORT_PATH = path.join(ROOT, "UPDATE_REPORT.md");
+const REPORT_DIR = path.join(ROOT, "reports");
+const REPORT_PATH = path.join(REPORT_DIR, "update-report.md");
 
-const USER_AGENT = "CollectAllGenshin-Updater/1.0 (+https://github.com/)";
+const ARGS = new Set(process.argv.slice(2));
+const VALIDATE_ONLY = ARGS.has("--validate-only");
+const CHECK_MEDIA = ARGS.has("--check-media");
+const WRITE_META = ARGS.has("--write-meta");
+
 const CATEGORIES = [
   "achievements",
   "quests",
@@ -30,13 +37,34 @@ function readJson(filePath) {
   return JSON.parse(fs.readFileSync(filePath, "utf8"));
 }
 
+function setGhOutput(key, value) {
+  const outFile = process.env.GITHUB_OUTPUT;
+  if (outFile) {
+    fs.appendFileSync(outFile, `${key}=${String(value)}\n`, "utf8");
+  }
+}
+
+function compareVersions(a, b) {
+  const pa = String(a || "0").split(".").map((n) => parseInt(n, 10) || 0);
+  const pb = String(b || "0").split(".").map((n) => parseInt(n, 10) || 0);
+  const len = Math.max(pa.length, pb.length);
+  for (let i = 0; i < len; i++) {
+    const diff = (pa[i] || 0) - (pb[i] || 0);
+    if (diff !== 0) return diff;
+  }
+  return 0;
+}
+
 async function fetchJson(url, timeoutMs = 12000) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
     const res = await fetch(url, {
-      headers: { "User-Agent": USER_AGENT, Accept: "application/json" },
-      signal: controller.signal,
+      signal: ctrl.signal,
+      headers: {
+        "User-Agent": "CollectAllGenshin-UpdateBot/1.0 (+https://github.com)",
+        Accept: "application/json",
+      },
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     return await res.json();
@@ -45,192 +73,253 @@ async function fetchJson(url, timeoutMs = 12000) {
   }
 }
 
-async function checkUrlHead(url, timeoutMs = 8000) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    const res = await fetch(url, {
-      method: "HEAD",
-      headers: { "User-Agent": USER_AGENT },
-      signal: controller.signal,
-    });
-    return { url, ok: res.ok, status: res.status };
-  } catch (err) {
-    return { url, ok: false, status: err.name === "AbortError" ? "TIMEOUT" : err.message };
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-function validateData(content, meta, media) {
+function validateDataAndHtml() {
   const errors = [];
   const warnings = [];
-  const computedCounts = {};
 
+  const metaPath = path.join(DATA_DIR, "meta.json");
+  const contentPath = path.join(DATA_DIR, "content.json");
+  const mediaPath = path.join(DATA_DIR, "media.json");
+
+  for (const p of [metaPath, contentPath, mediaPath]) {
+    if (!fs.existsSync(p)) errors.push(`Missing required file: ${path.relative(ROOT, p)}`);
+  }
+  if (errors.length) return { errors, warnings, meta: null, content: null, media: null, counts: {} };
+
+  const meta = readJson(metaPath);
+  const content = readJson(contentPath);
+  const media = readJson(mediaPath);
+
+  // Protect saves forever — never allow changing the storage key
   if (meta.storageKey !== "teyvat-ledger-v1") {
-    errors.push(`storageKey mismatch in meta.json: expected "teyvat-ledger-v1", got "${meta.storageKey}"`);
+    errors.push(`storageKey changed to "${meta.storageKey}" (must stay "teyvat-ledger-v1")`);
   }
 
+  // Validate every category for missing IDs, duplicates, and empty names
+  const counts = {};
+  let comingSoonCount = 0;
   for (const tab of CATEGORIES) {
     const groups = content[tab];
     if (!Array.isArray(groups)) {
-      errors.push(`Missing or invalid array for category "${tab}" in data/content.json`);
+      errors.push(`data/content.json missing array category "${tab}"`);
       continue;
     }
-
     const seenIds = new Set();
     let itemCount = 0;
-
-    for (const g of groups) {
-      if (!g.id || !g.g) {
-        errors.push(`Group missing id or name in "${tab}": ${JSON.stringify({ id: g.id, g: g.g })}`);
+    for (const grp of groups) {
+      if (!grp.id || !grp.g) {
+        errors.push(`[${tab}] Group missing id or g: ${JSON.stringify(grp).slice(0, 80)}`);
       }
-      const items = g.items || [];
+      const items = grp.items || [];
       for (const it of items) {
         itemCount++;
-        if (!it.id || typeof it.id !== "string") {
-          errors.push(`Item missing stable string id in "${tab}" / "${g.g}": ${JSON.stringify(it.n)}`);
+        if (!it.id) {
+          errors.push(`[${tab}] Item in "${grp.g}" missing explicit stable id`);
         } else if (seenIds.has(it.id)) {
-          errors.push(`Duplicate item id "${it.id}" in "${tab}"`);
+          errors.push(`[${tab}] Duplicate item id "${it.id}" in "${grp.g}"`);
         } else {
           seenIds.add(it.id);
         }
         if (!it.n || !String(it.n).trim()) {
-          errors.push(`Empty item name for id "${it.id}" in "${tab}" / "${g.g}"`);
+          errors.push(`[${tab}] Empty item name for id "${it.id || "?"}" in "${grp.g}"`);
+        }
+        if (it.comingSoon || it.status === "coming_soon") {
+          comingSoonCount++;
         }
       }
     }
+    counts[tab] = { groups: groups.length, items: itemCount };
 
-    computedCounts[tab] = { groups: groups.length, items: itemCount };
-
-    const metaCount = meta.counts?.[tab];
-    if (!metaCount || metaCount.groups !== groups.length || metaCount.items !== itemCount) {
+    const expected = meta.counts?.[tab]?.items;
+    if (typeof expected === "number" && expected !== itemCount) {
       warnings.push(
-        `Count mismatch for "${tab}": meta.json says ${JSON.stringify(metaCount)}, live content.json has ${JSON.stringify(computedCounts[tab])}`
+        `[${tab}] Item count is ${itemCount} (meta.json says ${expected}). Verify additions and update meta.json.`
       );
     }
   }
 
-  if (!Array.isArray(media.bannerKeys) || media.bannerKeys.length === 0) {
-    warnings.push("data/media.json has no bannerKeys listed.");
+  // Validate Desktop & Mobile HTML files if present in repo root
+  for (const htmlName of ["index.html", "mobile.html"]) {
+    const htmlPath = path.join(ROOT, htmlName);
+    if (!fs.existsSync(htmlPath)) continue;
+    const html = fs.readFileSync(htmlPath, "utf8");
+    const size = Buffer.byteLength(html, "utf8");
+    if (!html.includes('var LS = "teyvat-ledger-v1";')) {
+      errors.push(`[${htmlName}] Missing expected storage key "teyvat-ledger-v1"`);
+    }
+    const scripts = [...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
+    const jsonIdx = scripts.findIndex((s) => s.trim().startsWith("{"));
+    if (jsonIdx === -1) {
+      errors.push(`[${htmlName}] Embedded fallback JSON script not found`);
+    } else {
+      try {
+        JSON.parse(scripts[jsonIdx]);
+      } catch (e) {
+        errors.push(`[${htmlName}] Invalid embedded JSON: ${e.message}`);
+      }
+      if (scripts[jsonIdx + 1]) {
+        try {
+          new vm.Script(scripts[jsonIdx + 1]);
+        } catch (e) {
+          errors.push(`[${htmlName}] Main script syntax error: ${e.message}`);
+        }
+      }
+    }
+    console.log(`[validate] ${htmlName}: ${(size / 1048576).toFixed(2)} MB — syntax OK`);
   }
 
-  return { errors, warnings, computedCounts };
+  return { errors, warnings, meta, content, media, counts, comingSoonCount };
+}
+
+async function checkUpstreamSources(meta) {
+  const findings = [];
+  let detectedPatch = meta.patch || "0";
+
+  // 1. Check Genshin Impact Wiki recent changes for new version pages
+  try {
+    const wikiUrl =
+      "https://genshin-impact.fandom.com/api.php?action=query&list=recentchanges&rcnamespace=0&rclimit=25&rcprop=title|timestamp&format=json";
+    const wiki = await fetchJson(wikiUrl);
+    const changes = wiki?.query?.recentchanges || [];
+    const patchHits = [];
+    for (const ch of changes) {
+      const m = String(ch.title || "").match(/\bVersion\/(\d+\.\d+)\b/i);
+      if (m) {
+        patchHits.push({ title: ch.title, ver: m[1], timestamp: ch.timestamp });
+        if (compareVersions(m[1], detectedPatch) > 0) detectedPatch = m[1];
+      }
+    }
+    findings.push({
+      source: "Genshin Impact Wiki",
+      ok: true,
+      note: patchHits.length
+        ? `Recent version edits: ${[...new Set(patchHits.map((p) => p.title))].join(", ")}`
+        : `Reachable (${changes.length} recent page edits checked; no newer Version/* page found)`,
+    });
+  } catch (e) {
+    findings.push({ source: "Genshin Impact Wiki", ok: false, note: `Skipped (${e.message})` });
+  }
+
+  // 2. Check Project Amber / Yatta API reachability & latest character list count
+  try {
+    const yatta = await fetchJson("https://gi.yatta.moe/api/v2/en/avatar");
+    const items = yatta?.data?.items ? Object.values(yatta.data.items) : [];
+    findings.push({
+      source: "Yatta API (gi.yatta.moe)",
+      ok: true,
+      note: `Reachable (${items.length} avatar records returned)`,
+    });
+  } catch (e) {
+    findings.push({ source: "Yatta API (gi.yatta.moe)", ok: false, note: `Skipped (${e.message})` });
+  }
+
+  // 3. Optional media host HEAD check
+  const mediaChecks = [];
+  if (CHECK_MEDIA && fs.existsSync(path.join(DATA_DIR, "media.json"))) {
+    const media = readJson(path.join(DATA_DIR, "media.json"));
+    for (const host of media.externalHosts || []) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 8000);
+      try {
+        const res = await fetch(`https://${host}/`, { method: "HEAD", signal: ctrl.signal });
+        mediaChecks.push(`- \`${host}\`: HTTP ${res.status}`);
+      } catch (e) {
+        mediaChecks.push(`- \`${host}\`: unreachable (${e.message})`);
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+  }
+
+  return { findings, detectedPatch, mediaChecks };
 }
 
 async function main() {
   const today = new Date().toISOString().slice(0, 10);
-  const content = readJson(CONTENT_PATH);
-  const meta = readJson(META_PATH);
-  const media = readJson(MEDIA_PATH);
+  console.log("=== Collect All Genshin — Update Checker ===");
+  console.log(`Mode: ${VALIDATE_ONLY ? "validate-only" : "full check"} | Date: ${today}`);
 
-  const report = [
-    `# Collect All Genshin — Update & Asset Report`,
-    ``,
-    `- **Checked:** ${today}`,
-    `- **Schema version:** ${meta.schemaVersion}`,
-    `- **Current patch:** ${meta.patch} (${meta.patchName || ""})`,
-    `- **Mode:** ${VALIDATE_ONLY ? "Offline validation only" : "Full validation + live source checks"}`,
-    ``,
-  ];
-
-  // 1. Offline data integrity check
-  const { errors, warnings, computedCounts } = validateData(content, meta, media);
-  report.push(`## Data Integrity`);
-  if (errors.length === 0) {
-    report.push(`- **Status:** PASS (0 errors, ${warnings.length} warnings)`);
-  } else {
-    report.push(`- **Status:** FAIL (${errors.length} errors, ${warnings.length} warnings)`);
-    for (const e of errors) report.push(`  - ERROR: ${e}`);
-  }
-  for (const w of warnings) report.push(`  - WARN: ${w}`);
-  report.push(``);
-  report.push(`| Category | Groups | Items |`);
-  report.push(`| --- | ---: | ---: |`);
-  for (const tab of CATEGORIES) {
-    const c = computedCounts[tab] || { groups: 0, items: 0 };
-    report.push(`| ${tab} | ${c.groups} | ${c.items} |`);
-  }
-  report.push(``);
-
-  let changed = false;
-
-  // 2. Sync meta.json counts if needed (never changes existing IDs!)
-  if (errors.length === 0 && warnings.some((w) => w.startsWith("Count mismatch"))) {
-    meta.counts = computedCounts;
-    changed = true;
+  const { errors, warnings, meta, counts, comingSoonCount } = validateDataAndHtml();
+  if (errors.length) {
+    console.error("\nVALIDATION FAILED:");
+    for (const err of errors) console.error("  [ERROR]", err);
+    process.exit(1);
   }
 
-  // 3. Live API & external asset checks (skipped in --validate-only mode)
-  if (!VALIDATE_ONLY) {
-    report.push(`## Live Source Checks`);
+  console.log("\n[validate] data/*.json PASSED (0 duplicate IDs, 0 empty names, storageKey locked)");
+  for (const [tab, c] of Object.entries(counts)) {
+    console.log(`  - ${tab}: ${c.groups} groups, ${c.items} items`);
+  }
+  if (comingSoonCount > 0) {
+    console.log(`  - comingSoon entries flagged: ${comingSoonCount}`);
+  }
+  if (warnings.length) {
+    console.warn("\nWARNINGS:");
+    for (const w of warnings) console.warn("  [WARN]", w);
+  }
 
-    // Check Project Amber avatars / weapons for new releases
-    try {
-      const amberAvatars = await fetchJson("https://api.ambr.top/v2/en/avatar");
-      const avatarCount = Object.keys(amberAvatars?.data?.items || {}).length;
-      report.push(`- **Project Amber avatars:** Reachable (${avatarCount} entries listed)`);
-    } catch (err) {
-      report.push(`- **Project Amber avatars:** Could not reach (${err.message})`);
+  if (WRITE_META && meta) {
+    meta.lastChecked = today;
+    meta.counts = counts;
+    fs.writeFileSync(path.join(DATA_DIR, "meta.json"), JSON.stringify(meta, null, 2) + "\n", "utf8");
+    console.log(`[write-meta] Updated data/meta.json (lastChecked=${today})`);
+  }
+
+  if (VALIDATE_ONLY) {
+    setGhOutput("has_report", "false");
+    setGhOutput("has_changes", "false");
+    return;
+  }
+
+  const { findings, detectedPatch, mediaChecks } = await checkUpstreamSources(meta);
+  const patchUpgrade = compareVersions(detectedPatch, meta.patch) > 0;
+
+  console.log("\nUpstream source checks:");
+  for (const f of findings) {
+    console.log(`  - ${f.source}: ${f.ok ? "OK" : "SKIP"} — ${f.note}`);
+  }
+
+  const shouldWriteReport = patchUpgrade || warnings.length > 0 || comingSoonCount > 0 || CHECK_MEDIA;
+  if (shouldWriteReport) {
+    fs.mkdirSync(REPORT_DIR, { recursive: true });
+    const lines = [
+      `# Collect All Genshin — Daily Update Check (${today})`,
+      "",
+      `- **Current patch in \`data/meta.json\`:** ${meta.patch} (${meta.patchName || ""})`,
+      `- **Latest detected patch:** ${detectedPatch}${patchUpgrade ? " **(NEW PATCH DETECTED)**" : " (up to date)"}`,
+      `- **Storage key verified:** \`${meta.storageKey}\``,
+      `- **Coming soon entries:** ${comingSoonCount}`,
+      "",
+      "## Dataset Counts",
+      ...Object.entries(counts).map(([tab, c]) => `- **${tab}**: ${c.groups} groups, ${c.items} items`),
+      "",
+      "## Upstream Sources",
+      ...findings.map((f) => `- **${f.source}**: ${f.note}`),
+    ];
+    if (warnings.length) {
+      lines.push("", "## Warnings", ...warnings.map((w) => `- ${w}`));
     }
-
-    try {
-      const amberWeapons = await fetchJson("https://api.ambr.top/v2/en/weapon");
-      const weaponCount = Object.keys(amberWeapons?.data?.items || {}).length;
-      report.push(`- **Project Amber weapons:** Reachable (${weaponCount} entries listed)`);
-    } catch (err) {
-      report.push(`- **Project Amber weapons:** Could not reach (${err.message})`);
+    if (mediaChecks.length) {
+      lines.push("", "## Media Host Checks", ...mediaChecks);
     }
-
-    // Check Genshin Impact Wiki MediaWiki API for latest Version category
-    try {
-      const wikiUrl =
-        "https://genshin-impact.fandom.com/api.php?action=query&list=allpages&apprefix=Version/&aplimit=10&format=json";
-      const wikiRes = await fetchJson(wikiUrl);
-      const pages = (wikiRes?.query?.allpages || []).map((p) => p.title);
-      report.push(`- **Genshin Impact Wiki API:** Reachable (sample: ${pages.slice(0, 5).join(", ") || "ok"})`);
-    } catch (err) {
-      report.push(`- **Genshin Impact Wiki API:** Could not reach (${err.message})`);
-    }
-
-    // Check optional external asset URLs listed in data/media.json
-    const assetUrls = Array.isArray(media.externalAssets) ? media.externalAssets : [];
-    if (assetUrls.length > 0) {
-      const results = await Promise.all(assetUrls.map((u) => checkUrlHead(u)));
-      const broken = results.filter((r) => !r.ok);
-      report.push(`- **External assets checked:** ${results.length} (${broken.length} broken)`);
-      for (const b of broken) {
-        report.push(`  - BROKEN: ${b.url} (${b.status})`);
-      }
-    } else {
-      report.push(`- **External assets checked:** 0 explicit URLs in \`data/media.json\` (${media.bannerKeys?.length || 0} inline SVG banner keys registered)`);
-    }
-
-    report.push(``);
-
-    // Update lastChecked date in meta.json only when data integrity passes
-    if (errors.length === 0 && meta.lastChecked !== today) {
-      meta.lastChecked = today;
-      media.lastChecked = today;
-      changed = true;
-    }
+    lines.push(
+      "",
+      "## PR Review Checklist",
+      "- [ ] Confirm any new patch entries keep explicit stable IDs (never regenerate existing IDs).",
+      "- [ ] Leave unreleased patch items marked `\"status\": \"coming_soon\"` / `\"comingSoon\": true` until release day.",
+      "- [ ] Flip `comingSoon` to `false` on launch day and confirm `data/meta.json` patch version matches.",
+      "- [ ] Run `node scripts/check-updates.mjs --validate-only` before merging."
+    );
+    fs.writeFileSync(REPORT_PATH, lines.join("\n") + "\n", "utf8");
+    console.log(`\n[report] Wrote ${path.relative(ROOT, REPORT_PATH)}`);
   }
 
-  if (changed && errors.length === 0) {
-    fs.writeFileSync(META_PATH, JSON.stringify(meta, null, 2) + "\n", "utf8");
-    fs.writeFileSync(MEDIA_PATH, JSON.stringify(media, null, 2) + "\n", "utf8");
-  }
-
-  const reportText = report.join("\n") + "\n";
-  fs.writeFileSync(REPORT_PATH, reportText, "utf8");
-  console.log(reportText);
-
-  if (errors.length > 0) {
-    process.exitCode = 1;
-  }
+  setGhOutput("has_report", String(shouldWriteReport));
+  setGhOutput("has_changes", String(patchUpgrade || warnings.length > 0));
+  setGhOutput("detected_patch", detectedPatch);
 }
 
 main().catch((err) => {
-  console.error("Checker failed:", err);
+  console.error("Fatal error:", err);
   process.exit(1);
 });

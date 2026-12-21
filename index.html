@@ -519,6 +519,19 @@
       });
       remote.source = j.source || "";
       remote.state = "ready";
+      if (typeof location !== "undefined" && /^https?:$/i.test(location.protocol || "")) {
+        ["characters", "weapons", "exploration"].forEach(function (cat) {
+          fetch("./data/" + cat + ".json", { cache: "no-cache" })
+            .then(function (r) { return r.ok ? r.json() : null; })
+            .then(function (payload) {
+              if (payload && Array.isArray(payload.groups) && payload.groups.length) {
+                DATA[cat] = payload.groups;
+                renderAll();
+              }
+            })
+            .catch(function () {});
+        });
+      }
       renderAll();
     }).catch(function () { remote.state = "error"; renderAll(); });
   }
@@ -632,7 +645,7 @@
       if (tab === "recipes" && S.hideEventRecipes && g.name === "Event Exclusive") return;
       if (tab === "music" && S.hideEventMusic && g.name === "Limited Time") return;
       g.items.forEach(function (it) {
-        if (it.comingSoon) return;
+        if (isComingSoon(it)) return;
         if (tab === "furnishings" && isFurnDisabled(it)) return;
         if (tab === "music" && S.hideEventMusic && /\(Limited\)|Anniversary Reward/i.test(String(it.d || ""))) return;
         total++; if (isOn(tab, it.id)) done++;
@@ -4103,8 +4116,15 @@
     return cnt ? h("span", { class: "exp-item-cnt", text: " (" + cnt.toLocaleString() + ")" }) : null;
   }
   // Renders a "Coming soon" pill when an item is flagged comingSoon in the data
+  // Auto-flips an unreleased item to live once today >= releaseDate (YYYY-MM-DD)
+  var _todayIso = new Date().toISOString().slice(0, 10);
+  function isComingSoon(it) {
+    if (!it || !it.comingSoon) return false;
+    if (it.releaseDate && /^\d{4}-\d{2}-\d{2}$/.test(it.releaseDate) && _todayIso >= it.releaseDate) return false;
+    return true;
+  }
   function comingSoonBadge(it) {
-    return (it && it.comingSoon) ? h("span", { class: "cs-badge", text: "Coming soon", title: it.releaseDate ? "Releases " + it.releaseDate : "Not yet released — excluded from totals" }) : null;
+    return isComingSoon(it) ? h("span", { class: "cs-badge", text: "Coming soon", title: it.releaseDate ? "Goes live " + it.releaseDate : "Not yet released — excluded from totals" }) : null;
   }
   function rowEl(tab, it, isWorldQuest) {
     if (tab === "characters" || tab === "weapons") return cellEl(tab, it);

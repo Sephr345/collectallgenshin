@@ -43,13 +43,25 @@
     "viewpoints": {
       "groups": 74,
       "items": 275
+    },
+    "characters": {
+      "groups": 8,
+      "items": 131
+    },
+    "weapons": {
+      "groups": 5,
+      "items": 218
+    },
+    "exploration": {
+      "groups": 22,
+      "items": 203
     }
   },
   "notes": [
     "Never rename storageKey (teyvat-ledger-v1) or regenerate existing item IDs.",
     "Future updates should append explicit stable IDs and use status: \"coming_soon\" / comingSoon: true until release day."
   ],
-  "sourcesFile": "./sources.json",
+  "sourcesFile": "./data/sources.json",
   "comingSoonCount": 0,
   "nextPatch": {
     "version": null,
