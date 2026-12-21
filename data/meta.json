@@ -49,7 +49,7 @@
     "Never rename storageKey (teyvat-ledger-v1) or regenerate existing item IDs.",
     "Future updates should append explicit stable IDs and use status: \"coming_soon\" / comingSoon: true until release day."
   ],
-  "sourcesFile": "./sources.json",
+  "sourcesFile": "./data/sources.json",
   "comingSoonCount": 0,
   "nextPatch": {
     "version": null,
