@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 2,
+  "storageKey": "teyvat-ledger-v1",
+  "viewStorageKey": "teyvat-ledger-view",
+  "patch": "7.3",
+  "patchName": "The World She Loves",
+  "lastChecked": "2026-12-22",
+  "sources": {
+    "wiki": "https://genshin-impact.fandom.com/api.php",
+    "amber": "https://api.ambr.top/v2/en/",
+    "yatta": "https://gi.yatta.moe/api/v2/en/",
+    "guides": [
+      "https://keqingmains.com/",
+      "https://game8.co/games/Genshin-Impact"
+    ],
+    "checklistCredit": "u/Starriilite (v7.2)"
+  },
+  "counts": {
+    "achievements": {
+      "groups": 75,
+      "items": 1924
+    },
+    "quests": {
+      "groups": 31,
+      "items": 1128
+    },
+    "recipes": {
+      "groups": 6,
+      "items": 289
+    },
+    "books": {
+      "groups": 78,
+      "items": 327
+    },
+    "music": {
+      "groups": 10,
+      "items": 206
+    },
+    "furnishings": {
+      "groups": 11,
+      "items": 536
+    },
+    "viewpoints": {
+      "groups": 74,
+      "items": 275
+    }
+  },
+  "notes": [
+    "Never rename storageKey (teyvat-ledger-v1) or regenerate existing item IDs.",
+    "Future updates should append explicit stable IDs and use status: \"coming_soon\" / comingSoon: true until release day."
+  ]
+}

@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 2,
+  "patch": "7.3",
+  "lastChecked": "2026-12-22",
+  "bannerKeys": [
+    "mondstadt",
+    "liyue",
+    "inazuma",
+    "sumeru",
+    "fontaine",
+    "natlan",
+    "nod-krai",
+    "snezhnaya",
+    "event",
+    "misc",
+    "windrest-peak",
+    "dragonspine",
+    "space",
+    "chasm",
+    "chasm-underground",
+    "chenyu",
+    "enkanomiya",
+    "sumeru-desert",
+    "desert-hadramaveth",
+    "girdle-sands",
+    "bygone",
+    "sacred-mountain",
+    "easybreeze",
+    "frost-moon",
+    "veluriyam",
+    "simulanka",
+    "gaa",
+    "mt-laixin"
+  ],
+  "bannerCount": 28,
+  "externalHosts": [
+    "static.wikia.nocookie.net",
+    "gi.yatta.moe",
+    "api.ambr.top",
+    "enka.network"
+  ],
+  "notes": "Embedded SVG banners and WebP icons remain inside HTML for instant zero-network display; Step 5 automated checks will validate external URLs here."
+}
