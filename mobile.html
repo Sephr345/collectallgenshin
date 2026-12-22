@@ -99,7 +99,7 @@ body{overflow-x:clip!important;padding-bottom:calc(96px + env(safe-area-inset-bo
 .spincy-lightbox-close{min-height:40px!important;padding:8px 18px!important;font-size:0.9rem!important;font-weight:600!important;margin-left:auto!important;flex:none!important;background:rgba(255,255,255,0.14)!important;border-color:rgba(240,207,135,0.45)!important;color:#fff5dc!important;touch-action:manipulation!important}
 /* Mobile Fix: Keep map & wiki links reliably tappable above label/checkbox hit areas */
 a.quest-wiki-link,a.exp-map-link,a.exp-yt-link{position:relative!important;z-index:8!important;pointer-events:auto!important;touch-action:manipulation!important;cursor:pointer!important}
-a.exp-map-link{min-height:30px!important;padding:4px 10px!important;font-size:0.78rem!important;display:inline-flex!important;align-items:center!important}.cs-badge{display:inline-flex;align-items:center;margin-left:7px;padding:1px 7px;border-radius:999px;font-size:0.68rem;font-weight:700;letter-spacing:0.02em;text-transform:uppercase;color:#f5dba0;background:rgba(211,188,142,0.16);border:1px solid rgba(211,188,142,0.45);vertical-align:middle;white-space:nowrap}</style>
+a.exp-map-link{min-height:30px!important;padding:4px 10px!important;font-size:0.78rem!important;display:inline-flex!important;align-items:center!important}.cs-badge{display:inline-flex;align-items:center;margin-left:7px;padding:1px 7px;border-radius:999px;font-size:0.68rem;font-weight:700;letter-spacing:0.02em;text-transform:uppercase;color:#f5dba0;background:rgba(211,188,142,0.16);border:1px solid rgba(211,188,142,0.45);vertical-align:middle;white-space:nowrap}.char-el-nav,.wp-type-nav{width:100%!important;justify-content:center!important;margin:6px auto 2px!important;padding:6px 8px!important;gap:10px!important;box-sizing:border-box!important;border-left:none!important}.char-el-nav,.wp-type-nav{display:flex!important;flex-wrap:wrap!important;align-items:center!important;justify-content:safe center!important;width:100%!important;max-width:100%!important;margin:6px auto 2px!important;padding:6px 10px!important;gap:8px!important;box-sizing:border-box!important;overflow:visible!important}.char-el-nav .el-jump-btn,.wp-type-nav .el-jump-btn{width:38px!important;height:38px!important;flex:none!important;overflow:visible!important;box-sizing:border-box!important;line-height:0!important}.el-jump-ico{display:inline-flex!important;align-items:center!important;justify-content:center!important;flex:none!important;margin:0!important}@media (max-width:380px){.char-el-nav,.wp-type-nav{gap:6px!important;padding:6px!important}.char-el-nav .el-jump-btn,.wp-type-nav .el-jump-btn{width:34px!important;height:34px!important}}</style>
 </head><body>
 <div class="wrap">
   <div class="app-shell">
@@ -723,6 +723,12 @@ a.exp-map-link{min-height:30px!important;padding:4px 10px!important;font-size:0.
     if (v) S.checked[tab][id] = true; else delete S.checked[tab][id];
   }
   // Calculates completed / total counts for a tab, respecting event-limited & Battle Pass switches
+  // Furnishings completion helper: counts recipes by default, or only built items when "Built Only" is enabled
+  function furnDone(it) {
+    if (!it) return false;
+    if (S.showFurnBuilt) return !!(S.furnBuilt && S.furnBuilt[it.id]);
+    return !!(S.checked[it.id] || (S.checked.furnishings && S.checked.furnishings[it.id]));
+  }
   function tabCounts(tab) {
     if (tab === "tcg" || tab === "save") return { done: 0, total: 0 };
     var done = 0, total = 0;
@@ -734,7 +740,7 @@ a.exp-map-link{min-height:30px!important;padding:4px 10px!important;font-size:0.
         if (isComingSoon(it)) return;
         if (tab === "furnishings" && isFurnDisabled(it)) return;
         if (tab === "music" && S.hideEventMusic && /\(Limited\)|Anniversary Reward/i.test(String(it.d || ""))) return;
-        total++; if (isOn(tab, it.id)) done++;
+        total++; if (tab === "furnishings" ? furnDone(it) : isOn(tab, it.id)) done++;
       });
     });
     return { done: done, total: total };
@@ -2190,18 +2196,20 @@ a.exp-map-link{min-height:30px!important;padding:4px 10px!important;font-size:0.
       bar.append(evSw);
     }
     if (tab === "furnishings") {
-      var fBuiltChk = h("input", { type: "checkbox", role: "switch", "aria-label": "Show Built" });
+      var fBuiltChk = h("input", { type: "checkbox", role: "switch", "aria-label": "Built Only" });
       fBuiltChk.checked = !!S.showFurnBuilt;
-      var fBuiltSw = h("label", { class: "switch-ctl" + (S.showFurnBuilt ? " on" : ""), title: "Show the optional Built checkbox on each furnishing (does not affect 100% completion)" },
+      var fBuiltSw = h("label", { class: "switch-ctl" + (S.showFurnBuilt ? " on" : ""), title: "When enabled, completion counts only built furnishings instead of obtained recipes" },
         fBuiltChk,
         h("span", { class: "switch-track", "aria-hidden": "true" }),
-        h("span", { text: "Show Built" })
+        h("span", { text: "Built Only" })
       );
       fBuiltChk.addEventListener("change", function () {
         S.showFurnBuilt = fBuiltChk.checked;
         saveLocal();
         fBuiltSw.classList.toggle("on", S.showFurnBuilt);
         renderList();
+        renderHeader();
+        renderTabs();
       });
       bar.append(fBuiltSw);
       var fBpChk = h("input", { type: "checkbox", role: "switch", "aria-label": "Disable Battle Pass Furniture" });
@@ -2968,7 +2976,7 @@ a.exp-map-link{min-height:30px!important;padding:4px 10px!important;font-size:0.
         WSIG[it.n] ? h("div", { class: "prow" }, h("span", { class: "plabel", text: "Signature character" }),
           sigCharsEl(WSIG[it.n])) : null,
         h("div", { class: "prow" },
-          h("a", { class: "btn small", href: questWikiUrl(it.n), target: "_blank", rel: "noopener noreferrer", text: "Wiki \u2197" })));
+          h("a", { class: "btn small", href: weaponWikiUrl(it.n), target: "_blank", rel: "noopener noreferrer", text: "Wiki \u2197" })));
     }
     var talRow = null;
     if (S.showCharBuild) {
@@ -3225,6 +3233,24 @@ a.exp-map-link{min-height:30px!important;padding:4px 10px!important;font-size:0.
   function achWikiUrl(name) {
     var clean = String(name || "").trim();
     var enc = encodeURIComponent(clean.replace(/ /g, "_"))
+      .replace(/%3A/gi, ":")
+      .replace(/%2C/gi, ",")
+      .replace(/%28/gi, "(")
+      .replace(/%29/gi, ")")
+      .replace(/%27/gi, "'")
+      .replace(/%21/gi, "!");
+    return "https://genshin-impact.fandom.com/wiki/" + enc;
+  }
+  // Weapon Wiki URL overrides for renamed/misspelled/quoted official Fandom titles (preserves internal item IDs)
+  var WEAPON_WIKI_OVERRIDE = {
+    "Key of Khaji-Nisut": "Key of Khaj-Nisut",
+    "Ultimate Overlord's Mega Magic Sword": '"Ultimate Overlord\'s Mega Magic Sword"',
+    "Exaiphanes Blade": "Exaiphanes Blade: Brilliance"
+  };
+  function weaponWikiUrl(name) {
+    var raw = String(name || "").trim();
+    var title = WEAPON_WIKI_OVERRIDE[raw] || raw;
+    var enc = encodeURIComponent(title.replace(/ /g, "_"))
       .replace(/%3A/gi, ":")
       .replace(/%2C/gi, ",")
       .replace(/%28/gi, "(")
@@ -4061,6 +4087,8 @@ a.exp-map-link{min-height:30px!important;padding:4px 10px!important;font-size:0.
       bPill.classList.toggle("on-built", bChk.checked);
       row.classList.toggle("done-both", !!S.checked[it.id] && !!S.showFurnBuilt && !!S.furnBuilt[it.id]);
       saveLocal();
+      updateGroupSummary(row.closest("details[data-gid]"));
+      renderHeader(); renderTabs();
     });
     return row;
   }
@@ -4525,7 +4553,7 @@ a.exp-map-link{min-height:30px!important;padding:4px 10px!important;font-size:0.
       return;
     }
     var done = 0;
-    g.items.forEach(function (it) { if (isOn(view.tab, it.id)) done++; });
+    g.items.forEach(function (it) { if (view.tab === "furnishings" ? furnDone(it) : isOn(view.tab, it.id)) done++; });
     if (sum && sum.matches("summary")) {
       sum.querySelector(".gcount").textContent = done + "/" + g.items.length;
       sum.querySelector(".bar > i").style.width = pct(done, g.items.length) + "%";
@@ -4584,7 +4612,7 @@ a.exp-map-link{min-height:30px!important;padding:4px 10px!important;font-size:0.
           var vis = g.items.filter(function (it) { return passes(tab, it); });
           if (!vis.length) return;
           var done = 0;
-          g.items.forEach(function (it) { if (isOn(tab, it.id)) done++; });
+          g.items.forEach(function (it) { if (tab === "furnishings" ? furnDone(it) : isOn(tab, it.id)) done++; });
           var sOpen = view.q ? true : !!view.open[g.id];
           var sub = h("details", { class: "group quest-subgroup quest-area vp-sub-fade", "data-gid": g.id, style: "--rc:" + expRegionColor(reg), open: sOpen },
             h("summary", {},
@@ -4898,7 +4926,7 @@ a.exp-map-link{min-height:30px!important;padding:4px 10px!important;font-size:0.
       if (!vis.length) return;
       shown++;
       var done = 0;
-      g.items.forEach(function (it) { if (isOn(tab, it.id)) done++; });
+      g.items.forEach(function (it) { if (tab === "furnishings" ? furnDone(it) : isOn(tab, it.id)) done++; });
       var open = view.q ? true : (view.open[g.id] === undefined ? (tab === 'characters' && view.charGroup !== 'element' ? true : all.length <= 12) : !!view.open[g.id]);
       var det = h("details", { class: "group", "data-gid": g.id, open: open },
         h("summary", {},
