@@ -131,14 +131,18 @@ aside.tabs-wrap .sb-brand{display:none!important}
 .seg[aria-label="Constellations owned"] .segb{min-width:0!important;width:100%!important;height:36px!important;min-height:36px!important;padding:0!important;font-size:0.78rem!important;font-weight:700!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;border-radius:8px!important;white-space:nowrap!important}
 .seg[aria-label="Refinement"]{display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:6px!important;width:100%!important;flex-wrap:nowrap!important}
 .seg[aria-label="Refinement"] .segb{min-width:0!important;width:100%!important;height:36px!important;min-height:36px!important;padding:0!important;font-size:0.82rem!important;font-weight:700!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;border-radius:8px!important}/* Fix mobile character/weapon row: prevent Level box clipping with name & constellation badge */
-.row.has-av{display:flex!important;flex-wrap:wrap!important;align-items:center!important;gap:6px 8px!important;padding:10px 10px!important}
-.row.has-av>.txt{flex:1 1 110px!important;min-width:0!important}
+/* Keep constellation/refinement badge + dropdown locked to the right even when Level/Talents is expanded */
+.row.has-av{display:grid!important;grid-template-columns:auto auto minmax(0,1fr) auto auto!important;align-items:center!important;column-gap:8px!important;row-gap:6px!important;padding:10px 10px!important}
+.row.has-av>input[type="checkbox"]{grid-column:1;grid-row:1;margin:0!important}
+.row.has-av>.av{grid-column:2;grid-row:1}
+.row.has-av>.txt{grid-column:3;grid-row:1;min-width:0!important}
 .row.has-av>.txt .n{display:block!important;white-space:normal!important;overflow-wrap:anywhere!important;line-height:1.22!important}
 .row.has-av>.txt .sub{display:block!important;line-height:1.25!important}
-.row.has-av>.char-lv-wrap{flex:0 0 auto!important;margin-left:auto!important;margin-right:0!important;margin-inline:auto 0!important;min-width:64px!important;max-width:96px!important;padding:4px 8px!important;gap:3px!important;min-height:32px!important;font-size:0.78rem!important;line-height:1.2!important;overflow:hidden!important}
+.row.has-av>.cbadge{grid-column:4;grid-row:1;justify-self:end!important;margin:0!important;padding:5px 8px!important;font-size:0.74rem!important;white-space:nowrap!important}
+.row.has-av>.exp,.row.has-av>.del{grid-column:5;grid-row:1;justify-self:end!important;margin:0!important;flex:none!important}
+.row.has-av>.char-lv-wrap{grid-column:3 / 6;grid-row:2;justify-self:start!important;margin:0!important;margin-inline:0!important;min-width:68px!important;max-width:108px!important;padding:4px 8px!important;gap:3px!important;min-height:32px!important;font-size:0.78rem!important;line-height:1.2!important;overflow:hidden!important}
 .row.has-av>.char-lv-wrap>.char-lv-in{width:3ch!important;min-width:2.5ch!important;max-width:3.5ch!important;min-height:24px!important;height:auto!important;padding:0!important;margin:0!important;font-size:0.84rem!important;line-height:1.2!important;text-align:center!important}
-.row.has-av>.char-lv-wrap>span{white-space:nowrap!important;font-size:0.76rem!important}
-.row.has-av>.cbadge{flex:0 0 auto!important;margin-left:0!important;padding:5px 8px!important;font-size:0.74rem!important;white-space:nowrap!important}</style>
+.row.has-av>.char-lv-wrap>span{white-space:nowrap!important;font-size:0.76rem!important}</style>
 </head><body>
 <div class="wrap">
   <div class="app-shell">
